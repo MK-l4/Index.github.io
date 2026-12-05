@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLESS & Hysteria2 → Xray JSON конфиг</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    min-height: 100vh;
+    color: #e2e8f0;
+    padding: 24px 16px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.6rem;
+    margin-bottom: 8px;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .sub {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    margin-bottom: 24px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: #0f172a;
+    border-bottom: 1px solid #334155;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: .3px;
+  }
+  .badge-in { background: rgba(56,189,248,.15); color: #38bdf8; border: 1px solid rgba(56,189,248,.3); }
+  .badge-out { background: rgba(167,139,250,.15); color: #a78bfa; border: 1px solid rgba(167,139,250,.3); }
+  textarea {
+    flex: 1;
+    min-height: 480px;
+    background: #0b1220;
+    color: #e2e8f0;
+    border: none;
+    outline: none;
+    padding: 16px;
+    font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    resize: none;
+    tab-size: 2;
+  }
+  textarea::placeholder { color: #475569; }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    background: #0f172a;
+    border-top: 1px solid #334155;
+    flex-wrap: wrap;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: all .18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: white;
+  }
+  .btn-primary:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn-secondary {
+    background: #334155;
+    color: #e2e8f0;
+  }
+  .btn-secondary:hover { background: #475569; }
+  .btn-success {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+  }
+  .btn-success:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn-danger {
+    background: #7f1d1d;
+    color: #fecaca;
+  }
+  .btn-danger:hover { background: #991b1b; }
+  .status {
+    padding: 0 16px 12px;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    min-height: 18px;
+    white-space: pre-line;
+  }
+  .status.err { color: #f87171; }
+  .status.ok { color: #34d399; }
+  .count-badge {
+    background: #334155;
+    color: #cbd5e1;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<h1>⚡ VLESS & Hysteria2 → Xray JSON</h1>
+<p class="sub">Вставьте конфиги (vless:// или hy2://), каждый с новой строки</p>
+
+<div class="grid">
+
+  <!-- ЛЕВО: Ввод -->
+  <div class="panel">
+    <div class="panel-header">
+      <span><span class="badge badge-in">IN</span> &nbsp;Конфиги</span>
+      <span class="count-badge" id="inCount">0</span>
+    </div>
+    <textarea id="input" placeholder="vless://uuid@host:port?security=reality... 
+hy2://password@host:port?sni=...&alpn=... 
+...по одному на строку"></textarea>
+    <div class="toolbar">
+      <button class="btn-primary" onclick="convert()">🔄 Конвертировать</button>
+      <button class="btn-secondary" onclick="loadExample()">📋 Пример</button>
+      <button class="btn-danger" onclick="clearAll()">🗑 Очистить</button>
+    </div>
+    <div class="status" id="inStatus"></div>
+  </div>
+
+  <!-- ПРАВО: Вывод -->
+  <div class="panel">
+    <div class="panel-header">
+      <span><span class="badge badge-out">OUT</span> &nbsp;Xray JSON</span>
+      <span class="count-badge" id="outCount">0</span>
+    </div>
+    <textarea id="output" readonly placeholder="Здесь появится готовый JSON..."></textarea>
+    <div class="toolbar">
+      <button class="btn-success" onclick="copyOut()">📄 Копировать JSON</button>
+      <button class="btn-secondary" onclick="downloadOut()">⬇ Скачать .json</button>
+      <button class="btn-primary" onclick="shareOut()">📤 Поделиться</button>
+    </div>
+    <div class="status" id="outStatus"></div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- утилиты ---------- */
+function setStatus(el, msg, type='') {
+  el.textContent = msg;
+  el.className = 'status' + (type ? ' ' + type : '');
+}
+
+function updateCounts() {
+  const lines = $('input').value.split('\n').filter(l => l.trim().length > 0).length;
+  $('inCount').textContent = lines;
+  const out = $('output').value.trim();
+  let n = 0;
+  if (out) { try { n = JSON.parse(out).length; } catch(e) {} }
+  $('outCount').textContent = n;
+}
+
+/* ---------- Парсер VLESS ---------- */
+function parseVless(uri) {
+  uri = uri.trim();
+  if (!uri.startsWith('vless://')) throw new Error('Не vless://');
+
+  let remark = '';
+  const hashIdx = uri.indexOf('#');
+  if (hashIdx !== -1) {
+    remark = decodeURIComponent(uri.slice(hashIdx + 1));
+    uri = uri.slice(0, hashIdx);
+  }
+
+  const rest = uri.slice('vless://'.length);
+  const atIdx = rest.lastIndexOf('@');
+  if (atIdx === -1) throw new Error('Нет @ в URI');
+
+  const uuid = rest.slice(0, atIdx);
+  let hostPart = rest.slice(atIdx + 1);
+
+  let params = {};
+  const qIdx = hostPart.indexOf('?');
+  if (qIdx !== -1) {
+    const qs = hostPart.slice(qIdx + 1);
+    hostPart = hostPart.slice(0, qIdx);
+    for (const pair of qs.split('&')) {
+      if (!pair) continue;
+      const [k, v] = pair.split('=');
+      params[decodeURIComponent(k)] = decodeURIComponent(v || '');
+    }
+  }
+
+  let address, port;
+  if (hostPart.startsWith('[')) {
+    const close = hostPart.indexOf(']');
+    address = hostPart.slice(1, close);
+    port = parseInt(hostPart.slice(close + 2), 10);
+  } else {
+    const colon = hostPart.lastIndexOf(':');
+    if (colon === -1) throw new Error('Нет порта');
+    address = hostPart.slice(0, colon);
+    port = parseInt(hostPart.slice(colon + 1), 10);
+  }
+
+  return { type: 'vless', uuid, address, port, params, remark };
+}
+
+/* ---------- Парсер Hysteria2 (hy2://) ---------- */
+function parseHy2(uri) {
+  uri = uri.trim();
+  if (!uri.startsWith('hy2://')) throw new Error('Не hy2://');
+
+  let remark = '';
+  const hashIdx = uri.indexOf('#');
+  if (hashIdx !== -1) {
+    remark = decodeURIComponent(uri.slice(hashIdx + 1));
+    uri = uri.slice(0, hashIdx);
+  }
+
+  const rest = uri.slice('hy2://'.length);
+  const atIdx = rest.lastIndexOf('@');
+  if (atIdx === -1) throw new Error('Нет @ в URI');
+
+  const password = rest.slice(0, atIdx);
+  let hostPart = rest.slice(atIdx + 1);
+
+  let params = {};
+  const qIdx = hostPart.indexOf('?');
+  if (qIdx !== -1) {
+    const qs = hostPart.slice(qIdx + 1);
+    hostPart = hostPart.slice(0, qIdx);
+    for (const pair of qs.split('&')) {
+      if (!pair) continue;
+      const [k, v] = pair.split('=');
+      params[decodeURIComponent(k)] = decodeURIComponent(v || '');
+    }
+  }
+
+  let address, port;
+  if (hostPart.startsWith('[')) {
+    const close = hostPart.indexOf(']');
+    address = hostPart.slice(1, close);
+    port = parseInt(hostPart.slice(close + 2), 10);
+  } else {
+    const colon = hostPart.lastIndexOf(':');
+    if (colon === -1) throw new Error('Нет порта');
+    address = hostPart.slice(0, colon);
+    port = parseInt(hostPart.slice(colon + 1), 10);
+  }
+
+  return { type: 'hy2', password, address, port, params, remark };
+}
+
+/* ---------- Генератор VLESS ---------- */
+function buildVlessConfig(v, index) {
+  const p = v.params;
+  const security = (p.security || 'none').toLowerCase();
+  const network = (p.type || 'tcp').toLowerCase();
+
+  const stream = { network };
+
+  if (security === 'reality') {
+    stream.security = 'reality';
+    stream.realitySettings = {
+      serverName: p.sni || p.host || v.address,
+      fingerprint: p.fp || 'firefox',
+      publicKey: p.pbk || '',
+      shortId: p.sid || ''
+    };
+    if (p.spx) stream.realitySettings.spiderX = p.spx;
+  } else if (security === 'tls') {
+    stream.security = 'tls';
+    stream.tlsSettings = {
+      serverName: p.sni || p.host || v.address
+    };
+    if (p.alpn) stream.tlsSettings.alpn = p.alpn.split(',');
+    if (p.fp) stream.tlsSettings.fingerprint = p.fp;
+    if (p.allowInsecure) stream.tlsSettings.allowInsecure = true;
+  } else {
+    stream.security = 'none';
+  }
+
+  if (network === 'xhttp') {
+    stream.xhttpSettings = {
+      path: p.path || '/',
+      host: p.host || ''
+    };
+    if (p.mode) stream.xhttpSettings.mode = p.mode;
+  } else if (network === 'ws') {
+    stream.wsSettings = {
+      path: p.path || '/',
+      headers: p.host ? { Host: p.host } : {}
+    };
+  } else if (network === 'grpc') {
+    stream.grpcSettings = {
+      serviceName: p.serviceName || p.path || ''
+    };
+  }
+
+  const user = { id: v.uuid, encryption: 'none' };
+  if (p.flow) user.flow = p.flow;
+
+  return {
+    tag: `proxy-${index}`,
+    protocol: 'vless',
+    settings: {
+      vnext: [{
+        address: v.address,
+        port: v.port,
+        users: [user]
+      }]
+    },
+    streamSettings: stream
+  };
+}
+
+/* ---------- Генератор Hysteria2 ---------- */
+function buildHy2Config(v, index) {
+  const p = v.params;
+  
+  const stream = {
+    network: 'tcp',
+    security: 'tls',
+    tlsSettings: {
+      serverName: p.sni || v.address,
+      allowInsecure: p.insecure === '1' || p.allowInsecure === '1'
+    }
+  };
+  
+  if (p.alpn) stream.tlsSettings.alpn = p.alpn.split(',');
+
+  return {
+    tag: `proxy-${index}`,
+    protocol: 'hysteria2',
+    settings: {
+      servers: [{
+        address: v.address,
+        port: v.port,
+        password: v.password
+      }]
+    },
+    streamSettings: stream
+  };
+}
+
+/* ---------- Главная конвертация ---------- */
+function convert() {
+  const raw = $('input').value.trim();
+  const outEl = $('output');
+  const st = $('inStatus');
+  const ost = $('outStatus');
+
+  if (!raw) {
+    setStatus(st, '⚠ Вставьте хотя бы один конфиг', 'err');
+    outEl.value = '';
+    updateCounts();
+    return;
+  }
+
+  const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  
+  const results = [];
+  const errors = [];
+
+  lines.forEach((line, i) => {
+    try {
+      let outbound;
+      let remark = '';
+      
+      if (line.startsWith('vless://')) {
+        const parsed = parseVless(line);
+        remark = parsed.remark;
+        outbound = buildVlessConfig(parsed, i);
+      } else if (line.startsWith('hy2://')) {
+        const parsed = parseHy2(line);
+        remark = parsed.remark;
+        outbound = buildHy2Config(parsed, i);
+      } else {
+        throw new Error('Неизвестный протокол (ожидается vless:// или hy2://)');
+      }
+
+      // Если имени нет, даем стандартное
+      if (!remark) {
+          remark = `Server ${i + 1}`;
+      }
+
+      // Собираем ОДИН конфиг для каждого сервера с его уникальным названием
+      results.push({
+        dns: {
+          servers: ['1.1.1.1', '8.8.8.8', '77.88.8.8'],
+          queryStrategy: 'UseIP'
+        },
+        routing: {
+          rules: [
+            { type: 'field', protocol: ['quic'], outboundTag: 'block' },
+            { type: 'field', protocol: ['bittorrent'], outboundTag: 'block' },
+            { type: 'field', domain: ['regexp:\\.(ru|su|xn--p1ai)$', 'geosite:category-ru'], outboundTag: 'direct' },
+            { type: 'field', ip: ['geoip:ru', 'geoip:private'], outboundTag: 'direct' },
+            { type: 'field', network: 'tcp,udp', outboundTag: outbound.tag } // Маршрутизация на этот конкретный сервер
+          ],
+          domainMatcher: 'hybrid',
+          domainStrategy: 'IPIfNonMatch'
+        },
+        inbounds: [
+          { tag: 'socks', port: 10808, listen: '127.0.0.1', protocol: 'socks',
+            settings: { udp: true, auth: 'noauth' },
+            sniffing: { enabled: true, routeOnly: false, destOverride: ['http', 'tls'] } },
+          { tag: 'http', port: 10809, listen: '127.0.0.1', protocol: 'http',
+            settings: { allowTransparent: false },
+            sniffing: { enabled: true, routeOnly: false, destOverride: ['http', 'tls'] } }
+        ],
+        outbounds: [
+          outbound,
+          { tag: 'direct', protocol: 'freedom' },
+          { tag: 'block', protocol: 'blackhole' }
+        ],
+        burstObservatory: {
+          pingConfig: {
+            timeout: '3s',
+            interval: '5m',
+            sampling: 1,
+            destination: 'http://www.gstatic.com/generate_204'
+          },
+          subjectSelector: [outbound.tag]
+        },
+        remarks: remark, // <<< Теперь каждый конфиг имеет СВОЕ уникальное имя
+        meta: { description: 'Оптимизирован' }
+      });
+      
+    } catch (e) {
+      errors.push(`Строка ${i + 1}: ${e.message}`);
+    }
+  });
+
+  if (results.length === 0) {
+    outEl.value = '';
+    setStatus(st, '❌ Не удалось распознать ни одного конфига.\n' + errors.join('\n'), 'err');
+    setStatus(ost, '', '');
+    updateCounts();
+    return;
+  }
+
+  // Выводим массив конфигов
+  outEl.value = JSON.stringify(results, null, 2);
+
+  if (errors.length) {
+    setStatus(st, `⚠ Готово: ${results.length} конфиг(ов). Ошибки:\n` + errors.join('\n'), 'err');
+  } else {
+    setStatus(st, `✅ Готово: ${results.length} конфиг(ов)`, 'ok');
+  }
+  setStatus(ost, `✅ JSON сгенерирован (${results.length} элементов)`, 'ok');
+  updateCounts();
+}
+
+/* ---------- Пример ---------- */
+function loadExample() {
+  const example = [
+    'hy2://8d70435f-55c2-4ca6-90ad-f107073575a8@109.107.168.199:10543?sni=res.d3x7.biz&alpn=h3#🇱🇹 Lithuania',
+    'vless://9cf3ab06-71c2-4777-97de-342d16fafc19@103.24.207.130:9443?encryption=none&type=xhttp&security=reality&sni=internity.ru&pbk=6vubZmkLVtaiFF8JyGFy7XSy2pc7ywN4P6250LKw8wc&sid=11979c0c9b2da371&fp=firefox&path=%2Fgrpc&host=internity.ru#🇦🇱 Albania | YT no ads',
+    'vless://d5d738da-85e7-5ed0-fad0-491488c77ccf@46.62.152.237:8009?encryption=none&type=tcp&security=tls&sni=hy.cksurge.ir#🇳🇴 Norway'
+  ].join('\n');
+
+  $('input').value = example;
+  convert();
+}
+
+/* ---------- Прочее ---------- */
+function clearAll() {
+  $('input').value = '';
+  $('output').value = '';
+  setStatus($('inStatus'), '', '');
+  setStatus($('outStatus'), '', '');
+  updateCounts();
+}
+
+async function copyOut() {
+  const txt = $('output').value;
+  if (!txt) { setStatus($('outStatus'), '⚠ Нет JSON для копирования', 'err'); return; }
+  try {
+    await navigator.clipboard.writeText(txt);
+    setStatus($('outStatus'), '✅ Скопировано в буфер обмена', 'ok');
+  } catch (e) {
+    $('output').select();
+    document.execCommand('copy');
+    setStatus($('outStatus'), '✅ Скопировано', 'ok');
+  }
+}
+
+function downloadOut() {
+  const txt = $('output').value;
+  if (!txt) { setStatus($('outStatus'), '⚠ Нет JSON для скачивания', 'err'); return; }
+  const blob = new Blob([txt], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'xray-config.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  setStatus($('outStatus'), '⬇ Файл xray-config.json скачан', 'ok');
+}
+
+async function shareOut() {
+  const txt = $('output').value;
+  if (!txt) { setStatus($('outStatus'), '⚠ Нет JSON для отправки', 'err'); return; }
+
+  const fileName = 'xray-config.txt';
+  let file = null;
+  try {
+    file = new File([txt], fileName, { type: 'text/plain' });
+  } catch (e) {
+    file = null;
+  }
+
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: 'Xray конфиг',
+        text: 'Готовый Xray JSON конфиг',
+        files: [file]
+      });
+      setStatus($('outStatus'), '✅ Отправлено', 'ok');
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({
+        title: 'Xray конфиг',
+        text: txt
+      });
+      setStatus($('outStatus'), '✅ Отправлено', 'ok');
+      return;
+    }
+    const blob = new Blob([txt], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setStatus($('outStatus'), '⬇ Web Share недоступен — скачан xray-config.txt', 'ok');
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      setStatus($('outStatus'), 'ℹ Отменено', '');
+    } else {
+      setStatus($('outStatus'), '❌ Ошибка: ' + (e && e.message ? e.message : e), 'err');
+    }
+  }
+}
+
+$('input').addEventListener('input', updateCounts);
+$('output').addEventListener('input', updateCounts);
+updateCounts();
+</script>
+
+</body>
+</html>
